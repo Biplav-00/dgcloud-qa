@@ -13,8 +13,9 @@ The suite is optimized to be both thorough and fast, using the **Receptionist** 
 *   **Reuse**: Subsequent tests detect the existing Patient ID and search for that patient instead of registering a new one.
 
 ### Phase 2: OPD Ticket Configuration
-*   The test opens the **Add Patient Info** modal.
-*   It specifically selects **"Private OPD"** as the Ticket Type, along with the first available Doctor and Service Type.
+*   The test opens the **Add Patient Info** modal (or "Create Sticker" for existing patients).
+*   **Robustness & Stability**: The selection logic includes a **retry mechanism** and text-based matching to ensure **"Private OPD"** is correctly selected even if the modal takes time to populate.
+*   It selects the first available Doctor and Service Type to satisfy system requirements.
 
 ### Phase 3: Branching Actions & Window Management
 Depending on the specific test case, it performs one of the following:
