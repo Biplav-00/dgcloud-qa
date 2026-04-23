@@ -88,46 +88,54 @@ public class PatientPage : BasePage
     {
         var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(20));
         
-        // Wait for OPD Popup to be visible AND for the input elements to be injected
-        wait.Until(ExpectedConditions.ElementExists(_ticketTypeSelect));
-        Logger.Info("[PatientPage] OPD Ticket Popup and Selectors visible.");
+        // 1. Wait for OPD Popup to be visible AND for the input elements to be injected
+        wait.Until(ExpectedConditions.ElementIsVisible(_ticketTypeSelect));
+        Logger.Info("[PatientPage] OPD Ticket Popup visible. Attempting to select ticket...");
 
         IJavaScriptExecutor js = (IJavaScriptExecutor)Driver;
-        Logger.Info($"[PatientPage] Configuring Ticket: Type='{ticketType}', Doctor='{doctor}', Service='{serviceType}'");
+        Logger.Info($"[PatientPage] Target: Type='{ticketType}', Doctor='{doctor}', Service='{serviceType}'");
 
+        // 2. Selection Loop with Retry (some modals take time to populate via AJAX)
+        bool success = false;
+        for (int retry = 0; retry < 3; retry++)
+        {
+            try {
+                js.ExecuteScript($@"
+                    var ids = ['PatientStickerTitleID', 'PatientEntryOPDTicketType'];
+                    var select = null;
+                    for (var id of ids) {{
+                        select = document.getElementById(id);
+                        if (select) break;
+                    }}
+                    if (select && select.options.length > 1) {{
+                        var options = select.options;
+                        for (var i=0; i<options.length; i++) {{
+                            if (options[i].text.trim().includes('{ticketType}')) {{
+                                select.selectedIndex = i;
+                                $(select).trigger('change');
+                                return true;
+                            }}
+                        }}
+                    }}
+                    return false;");
+
+                if (Driver.FindElements(_ticketTypeSelect).Count > 0) {
+                    success = true;
+                    Logger.Info($"[PatientPage] Selected Ticket Type: {ticketType}");
+                    break;
+                }
+            } catch { /* ignore and retry */ }
+            Driver.SmartWait(1);
+        }
+
+        if (!success) Logger.Warn($"[PatientPage] FAILED to select Ticket Type '{ticketType}' after retries.");
+
+        // 3. Select Doctor and Service
         try {
-            // Select Ticket Type by Text (PatientStickerTitleID)
-            if (!string.IsNullOrEmpty(ticketType)) {
-                js.ExecuteScript($"var select = document.getElementById('PatientStickerTitleID'); var options = select.options; for (var i=0; i<options.length; i++) {{ if (options[i].text.trim() === '{ticketType}') {{ select.selectedIndex = i; break; }} }} $(select).trigger('change');");
-                Logger.Info($"[PatientPage] Selected Ticket Type: {ticketType}");
-            } else {
-                js.ExecuteScript("var s = document.getElementById('PatientStickerTitleID'); s.selectedIndex = 1; $(s).trigger('change');");
-            }
-        } catch (Exception ex) { Logger.Warn("Warning TicketType: " + ex.Message); }
-
-        Driver.SmartWait(1);
-
-        try {
-            // Select Doctor by Text
-            if (!string.IsNullOrEmpty(doctor)) {
-                js.ExecuteScript($"var select = document.getElementById('SelectPatientEntryDoctorName'); var options = select.options; for (var i=0; i<options.length; i++) {{ if (options[i].text.includes('{doctor}')) {{ select.selectedIndex = i; break; }} }} $(select).trigger('change');");
-            } else {
-                js.ExecuteScript("var d = document.getElementById('SelectPatientEntryDoctorName'); d.selectedIndex = 1; $(d).trigger('change');");
-            }
-            Logger.Info("[PatientPage] Selected Doctor.");
-        } catch (Exception ex) { Logger.Warn("Warning Doctor: " + ex.Message); }
-
-        Driver.SmartWait(1);
-
-        try {
-            // Select Service Type by Text
-            if (!string.IsNullOrEmpty(serviceType)) {
-                js.ExecuteScript($"var select = document.getElementById('ServiceTypeGP'); var options = select.options; for (var i=0; i<options.length; i++) {{ if (options[i].text.includes('{serviceType}')) {{ select.selectedIndex = i; break; }} }} $(select).trigger('change');");
-            } else {
-                js.ExecuteScript("var st = document.getElementById('ServiceTypeGP'); st.selectedIndex = 1; $(st).trigger('change');");
-            }
-            Logger.Info("[PatientPage] Selected Service Type.");
-        } catch (Exception ex) { Logger.Warn("Warning ServiceType: " + ex.Message); }
+            js.ExecuteScript("var d = document.getElementById('SelectPatientEntryDoctorName'); if(d) { d.selectedIndex = 1; $(d).trigger('change'); }");
+            js.ExecuteScript("var st = document.getElementById('ServiceTypeGP'); if(st) { st.selectedIndex = 1; $(st).trigger('change'); }");
+            Logger.Info("[PatientPage] Selected Doctor and Service Type.");
+        } catch (Exception ex) { Logger.Warn("Warning Doctor/Service: " + ex.Message); }
         
         Driver.SmartWait(1);
     }

@@ -98,6 +98,19 @@ public class BillVerificationPage
             
             if (element != null) {
                 Logger.Info($"[BillVerify] SUCCESS: Found exact match for Bill {sequenceNo} [{billType}] in the list.");
+                
+                // Click the Patient Name link (blueboldlink) to open detail view
+                try {
+                    var previewLink = element.FindElement(By.ClassName("blueboldlink"));
+                    Logger.Info("[BillVerify] Clicking Patient Name link for detail view...");
+                    Driver.SafeClick(previewLink);
+                    
+                    // Wait a moment for the preview modal/window to appear
+                    Driver.SmartWait(5);
+                } catch (Exception ex) {
+                    Logger.Warn("[BillVerify] Could not click preview link: " + ex.Message);
+                }
+                
                 return true;
             }
         } catch {

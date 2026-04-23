@@ -154,8 +154,6 @@ public class PatientTests : BaseTest
 
         // 4. Click Add Patient Info to open the ticket modal for the existing patient
         _patientPage.ClickAddPatientInfo();
-
-        // 5. Configure ticket
-        _patientPage.ConfigureTicket("General", "", "");
+        _patientPage.ConfigureTicket("Private OPD", "", ""); 
     }
 }

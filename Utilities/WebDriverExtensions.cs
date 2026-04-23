@@ -24,6 +24,12 @@ public static class WebDriverExtensions
         element.Click();
     }
 
+    public static void SafeClick(this IWebDriver driver, IWebElement element)
+    {
+        // Simple click for already found elements
+        element.Click();
+    }
+
     public static void SafeSendKeys(this IWebDriver driver, By locator, string text, bool clear = true, int seconds = 30)
     {
         var element = driver.WaitUntilVisible(locator, seconds);
