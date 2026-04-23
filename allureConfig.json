@@ -1,6 +1,6 @@
 {
   "allure": {
-    "directory": "allure-results",
+    "directory": "../../../TestResults/allure-results",
     "links": [],
     "title": "DG Cloud Automation Report"
   }

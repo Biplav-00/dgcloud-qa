@@ -50,7 +50,34 @@ dotnet test --filter "FullyQualifiedName~Tests.Hospital.Patient"
 
 ---
 
+## Failure Handling & Reporting
+
+All test output is centralized under the `TestResults/` folder at the project root:
+
+```
+TestResults/
+├── Screenshots/          # Failure screenshots (auto-captured)
+└── allure-results/       # Allure report data (JSON + attachments)
+```
+
+### **How it works:**
+1. A test **fails** → `Teardown` detects the failure status.
+2. A **screenshot** is captured and saved to `TestResults/Screenshots/`.
+3. The screenshot is also **attached** to the Allure report data in `TestResults/allure-results/`.
+4. The browser is **closed**.
+
+### **View the Report**
+```bash
+allure serve TestResults/allure-results
+```
+
+> **Note:** `TestResults/` is already in `.gitignore` and survives `dotnet clean`.
+
+---
+
 ## Related Files
 *   **Test Script**: `Tests/Hospital/Patient/PatientTests.cs`
 *   **Page Object (Form)**: `Pages/Hospital/Patient/PatientPage.cs`
 *   **Page Object (Verify)**: `Pages/Hospital/Patient/BillVerificationPage.cs`
+*   **Base Test (Failure Handling)**: `Tests/BaseTest.cs`
+*   **Allure Config**: `allureConfig.json`

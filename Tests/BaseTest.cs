@@ -3,6 +3,7 @@ using DGCloudTest.Utilities;
 using Allure.Net.Commons;
 using Allure.NUnit;
 using Allure.NUnit.Attributes;
+using NUnit.Framework;
 
 namespace DGCloudTest;
 
@@ -13,6 +14,11 @@ public abstract class BaseTest
     protected IWebDriver Driver;
     protected string HubUrl;
     protected bool IsLocal;
+
+    // Single source of truth for all test output paths
+    protected static readonly string ProjectRoot = Path.GetFullPath(
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", ".."));
+    protected static readonly string TestResultsDir = Path.Combine(ProjectRoot, "TestResults");
 
     [SetUp]
     public void Setup()
@@ -52,9 +58,18 @@ public abstract class BaseTest
         if (Driver is ITakesScreenshot ts)
         {
             var screenshot = ts.GetScreenshot();
-            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, $"{name}_{DateTime.Now.Ticks}.png");
-            screenshot.SaveAsFile(path);
-            AllureApi.AddAttachment(name, "image/png", path);
+            
+            string screenshotDir = Path.Combine(TestResultsDir, "Screenshots");
+            Directory.CreateDirectory(screenshotDir);
+
+            string fileName = $"{name}_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+            string fullPath = Path.Combine(screenshotDir, fileName);
+            
+            screenshot.SaveAsFile(fullPath);
+            
+            // Attach to Allure for easy viewing in the report
+            AllureApi.AddAttachment(name, "image/png", fullPath);
+            Logger.Info($"[BaseTest] Failure screenshot captured: {fullPath}");
         }
     }
 
