@@ -124,7 +124,9 @@ TestResults/
 node_modules/
 
 # =========================
-# Project Specific
+# Project Specific (Automation)
 # =========================
 artifacts/
+TestResults/
 allure-results/
+allure-report/
