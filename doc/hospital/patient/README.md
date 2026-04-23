@@ -20,13 +20,13 @@ The suite is optimized to be both thorough and fast by using a "Create Once, Reu
 Depending on the specific test case, it performs one of the following:
 1.  **Print Blank**: Clicks the blank print button.
 2.  **Print Sticker**: Clicks the sticker print button.
-3.  **Print & Make Bill**: Navigates directly to the billing entry screen.
+3.  **Print & Make Bill**: Clicks the "Print and Make Bill" button (shortcuts to billing page).
 
 ### Phase 4: Exact Verification
-For **Print Blank** and **Print Sticker**, the test performs a strict database verification:
+For **all three flows** (Blank, Sticker, and Make Bill), the test performs a strict database verification:
 *   It captures the **Bill Number** from the invoice (e.g., `OPD/1981/2082/83`).
 *   It navigates to the **Bill Verification** page.
-*   It searches by Patient ID and verifies that the **Bill No**, **Type**, and **Fiscal Year** all match exactly in the results table.
+*   It searches by Patient ID and verifies that the **Bill No** and **Type** match exactly in the results table.
 
 ---
 

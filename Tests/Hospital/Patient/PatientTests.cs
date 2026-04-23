@@ -90,11 +90,25 @@ public class PatientTests : BaseTest
             ExecutePatientRegistrationFlow();
         }
         
-        // This option just goes to the billing page and handles the print preview
+        // 1. Click Print and Make Bill (Page object now handles sticker window and tab switching)
         _patientPage.ClickPrintAndMakeBill();
-        _patientPage.HandlePrintWindow();
+
+        // Capture the PID from the billing page if we don't have it yet
+        if (string.IsNullOrEmpty(_sharedPatientId)) {
+            _sharedPatientId = _patientPage.GetPatientIdFromBillingPage();
+            Logger.Info($"[Test] Captured PID from Billing Page: {_sharedPatientId}");
+        }
+
+        // 2. Save and Capture Bill (Now on the new billing tab)
+        string billNo = _patientPage.ClickSaveAndPrintBill();
+        Assert.That(billNo, Is.Not.Null.And.Not.Empty, "Bill No should be captured.");
+
+        // 3. Verify in Accounting
+        _billVerifyPage.NavigateTo();
+        _billVerifyPage.SearchByPatientId(_sharedPatientId);
+        Assert.That(_billVerifyPage.IsBillPresent(billNo), Is.True);
         
-        Logger.Info("[Test] Print And Make Bill Flow (UI Action) Completed.");
+        Logger.Info($"[Test] Print And Make Bill Flow & Bill {billNo} Verified Successfully.");
     }
 
     private void ExecutePatientRegistrationFlow()
@@ -123,7 +137,7 @@ public class PatientTests : BaseTest
         _patientPage.ClickAddPatientInfo();
         
         // 6. Wait for and configure ticket (selecting options as requested)
-        _patientPage.ConfigureTicket("General", "", ""); 
+        _patientPage.ConfigureTicket("Private OPD", "", ""); 
     }
 
     private void ExecuteReusePatientFlow(string pid)

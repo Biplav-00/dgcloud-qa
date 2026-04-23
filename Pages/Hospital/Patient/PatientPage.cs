@@ -92,25 +92,40 @@ public class PatientPage : BasePage
         wait.Until(ExpectedConditions.ElementExists(_ticketTypeSelect));
         Logger.Info("[PatientPage] OPD Ticket Popup and Selectors visible.");
 
-        // We use JavaScript to select the second option (index 1) for each dropdown, as they have '-- Select --' as index 0
         IJavaScriptExecutor js = (IJavaScriptExecutor)Driver;
+        Logger.Info($"[PatientPage] Configuring Ticket: Type='{ticketType}', Doctor='{doctor}', Service='{serviceType}'");
 
         try {
-            js.ExecuteScript("var s = document.getElementById('PatientStickerTitleID'); s.selectedIndex = 1; $(s).trigger('change');");
-            Logger.Info("[PatientPage] Selected Ticket Type.");
+            // Select Ticket Type by Text (PatientStickerTitleID)
+            if (!string.IsNullOrEmpty(ticketType)) {
+                js.ExecuteScript($"var select = document.getElementById('PatientStickerTitleID'); var options = select.options; for (var i=0; i<options.length; i++) {{ if (options[i].text.trim() === '{ticketType}') {{ select.selectedIndex = i; break; }} }} $(select).trigger('change');");
+                Logger.Info($"[PatientPage] Selected Ticket Type: {ticketType}");
+            } else {
+                js.ExecuteScript("var s = document.getElementById('PatientStickerTitleID'); s.selectedIndex = 1; $(s).trigger('change');");
+            }
         } catch (Exception ex) { Logger.Warn("Warning TicketType: " + ex.Message); }
 
         Driver.SmartWait(1);
 
         try {
-            js.ExecuteScript("var d = document.getElementById('SelectPatientEntryDoctorName'); d.selectedIndex = 1; $(d).trigger('change');");
+            // Select Doctor by Text
+            if (!string.IsNullOrEmpty(doctor)) {
+                js.ExecuteScript($"var select = document.getElementById('SelectPatientEntryDoctorName'); var options = select.options; for (var i=0; i<options.length; i++) {{ if (options[i].text.includes('{doctor}')) {{ select.selectedIndex = i; break; }} }} $(select).trigger('change');");
+            } else {
+                js.ExecuteScript("var d = document.getElementById('SelectPatientEntryDoctorName'); d.selectedIndex = 1; $(d).trigger('change');");
+            }
             Logger.Info("[PatientPage] Selected Doctor.");
         } catch (Exception ex) { Logger.Warn("Warning Doctor: " + ex.Message); }
 
         Driver.SmartWait(1);
 
         try {
-            js.ExecuteScript("var st = document.getElementById('ServiceTypeGP'); st.selectedIndex = 1; $(st).trigger('change');");
+            // Select Service Type by Text
+            if (!string.IsNullOrEmpty(serviceType)) {
+                js.ExecuteScript($"var select = document.getElementById('ServiceTypeGP'); var options = select.options; for (var i=0; i<options.length; i++) {{ if (options[i].text.includes('{serviceType}')) {{ select.selectedIndex = i; break; }} }} $(select).trigger('change');");
+            } else {
+                js.ExecuteScript("var st = document.getElementById('ServiceTypeGP'); st.selectedIndex = 1; $(st).trigger('change');");
+            }
             Logger.Info("[PatientPage] Selected Service Type.");
         } catch (Exception ex) { Logger.Warn("Warning ServiceType: " + ex.Message); }
         
@@ -131,8 +146,56 @@ public class PatientPage : BasePage
 
     public void ClickPrintAndMakeBill()
     {
+        string originalWindow = Driver.CurrentWindowHandle;
+        Logger.Info("[PatientPage] Clicked 'Print And Make Bill'. Starting tab management...");
         Driver.SafeClick(_printAndMakeBillBtn);
-        Logger.Info("[PatientPage] Clicked 'Print And Make Bill'.");
+        
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(30));
+        
+        try {
+            // Wait for and switch to the Billing Tab, closing any sticker windows along the way
+            bool foundBilling = wait.Until(d => {
+                var handles = d.WindowHandles;
+                foreach (var handle in handles)
+                {
+                    if (handle == originalWindow) continue;
+                    
+                    try {
+                        d.SwitchTo().Window(handle);
+                        string url = d.Url;
+                        
+                        // If it's the sticker print window, close it
+                        if (url.Contains("print") || url.Contains("about:blank"))
+                        {
+                            Logger.Info("[PatientPage] Closing Sticker window...");
+                            d.Close();
+                            d.SwitchTo().Window(originalWindow);
+                            return false; 
+                        }
+                        
+                        // If it's the billing tab, we've found our target
+                        if (url.Contains("/Cashier/InvoiceOPD") || url.Contains("/Patient/BillingEntry"))
+                        {
+                            return true;
+                        }
+                    } catch { continue; }
+                }
+                return false;
+            });
+
+            if (foundBilling) {
+                Logger.Info($"[PatientPage] Switched to Billing Tab. URL: {Driver.Url}");
+                // Extra wait for the billing form to be interactive
+                wait.Until(d => d.FindElements(_saveAndPrintBillBtn).Count > 0);
+            } else {
+                throw new Exception("Billing tab not found after 30 seconds.");
+            }
+
+        } catch (Exception ex) {
+            Logger.Error("[PatientPage] Failed to handle windows for Print and Make Bill: " + ex.Message);
+            Driver.SwitchTo().Window(originalWindow);
+            throw;
+        }
     }
 
     public string ClickSaveAndPrintBill()
@@ -180,57 +243,55 @@ public class PatientPage : BasePage
         // 4. Handle confirmation popup (jConfirm)
         try {
             var okBtn = wait.Until(ExpectedConditions.ElementToBeClickable(_confirmOkBtn));
+            
+            // Capture currently open handles before clicking OK
+            var existingHandles = Driver.WindowHandles;
             var originalWindow = Driver.CurrentWindowHandle;
             
             okBtn.Click(); 
             Logger.Info("[PatientPage] Confirmed Save and Print (clicked OK).");
 
-            // 5. Wait for the invoice window/tab to open
+            // 5. Wait for the NEW invoice window/tab to open
             Logger.Info("[PatientPage] Waiting for invoice window...");
-            wait.Until(d => d.WindowHandles.Count > 1);
+            string? invoiceHandle = wait.Until(d => {
+                var currentHandles = d.WindowHandles;
+                return currentHandles.FirstOrDefault(h => !existingHandles.Contains(h));
+            });
             
-            var allWindows = Driver.WindowHandles;
-            foreach (var handle in allWindows)
+            if (invoiceHandle != null)
             {
-                if (handle != originalWindow)
+                Driver.SwitchTo().Window(invoiceHandle);
+                Logger.Info($"[PatientPage] Switched to invoice window. URL: {Driver.Url}");
+                
+                // 6. Extract Bill No from page source or text
+                try {
+                    wait.Until(d => d.FindElement(By.TagName("body")).Displayed);
+                } catch { Driver.SmartWait(2); }
+
+                string pageSource = Driver.PageSource;
+                var match = System.Text.RegularExpressions.Regex.Match(pageSource, @"Bill No:\s*([\w/]+)");
+                if (match.Success)
                 {
-                    Driver.SwitchTo().Window(handle);
-                    Logger.Info($"[PatientPage] Switched to invoice window. URL: {Driver.Url}");
-                    
-                    // 6. Extract Bill No from page source or text
-                    // Wait for body to be available to avoid "no such element: body"
-                    try {
-                        wait.Until(d => d.FindElement(By.TagName("body")).Displayed);
-                    } catch { Driver.SmartWait(2); }
-
-                    string pageSource = Driver.PageSource;
-                    var match = System.Text.RegularExpressions.Regex.Match(pageSource, @"Bill No:\s*([\w/]+)");
-                    if (match.Success)
-                    {
-                        billNo = match.Groups[1].Value;
-                        Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO: {billNo}");
-                    }
-                    else
-                    {
-                        // Fallback: try innerText if regex on PageSource fails
-                        try {
-                            string bodyText = Driver.FindElement(By.TagName("body")).Text;
-                            match = System.Text.RegularExpressions.Regex.Match(bodyText, @"Bill No:\s*([\w/]+)");
-                            if (match.Success)
-                            {
-                                billNo = match.Groups[1].Value;
-                                Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO (from Text): {billNo}");
-                            }
-                        } catch (Exception ex) {
-                            Logger.Warn("[PatientPage] Could not find body text: " + ex.Message);
-                        }
-                    }
-
-                    // Close invoice and return
-                    Driver.Close();
-                    Driver.SwitchTo().Window(originalWindow);
-                    break;
+                    billNo = match.Groups[1].Value;
+                    Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO: {billNo}");
                 }
+                else
+                {
+                    try {
+                        string bodyText = Driver.FindElement(By.TagName("body")).Text;
+                        match = System.Text.RegularExpressions.Regex.Match(bodyText, @"Bill No:\s*([\w/]+)");
+                        if (match.Success)
+                        {
+                            billNo = match.Groups[1].Value;
+                            Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO (from Text): {billNo}");
+                        }
+                    } catch { }
+                }
+
+                // Close invoice window and return to the billing tab
+                Driver.Close();
+                Driver.SwitchTo().Window(originalWindow);
+                Logger.Info("[PatientPage] Returned to billing window.");
             }
         } catch (Exception ex) {
             Logger.Warn("[PatientPage] Error during bill capture: " + ex.Message);
@@ -368,5 +429,20 @@ public class PatientPage : BasePage
         // 4. Switch back to main content
         Driver.SwitchTo().DefaultContent();
         Logger.Info("[PatientPage] Switched back to main content.");
+    }
+
+    public string GetPatientIdFromBillingPage()
+    {
+        try {
+            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
+            var pidElement = wait.Until(d => d.FindElement(By.XPath("//*[contains(text(), 'PID No')]")));
+            string text = pidElement.Text;
+            // Format is usually "PID No : 0004061-230426"
+            var match = System.Text.RegularExpressions.Regex.Match(text, @"PID No\s*:\s*([\w-]+)");
+            if (match.Success) return match.Groups[1].Value;
+        } catch (Exception ex) {
+            Logger.Warn("[PatientPage] Could not extract PID from billing page: " + ex.Message);
+        }
+        return string.Empty;
     }
 }
