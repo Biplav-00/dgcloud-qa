@@ -19,25 +19,31 @@ The project follows the **Page Object Model (POM)** pattern to ensure tests are 
 *   **Infrastructure**: Docker Compose (Selenium Grid Hub & Nodes)
 
 ## Detailed Documentation
-Detailed documentation for specific modules and test workflows can be found in the `doc/` directory:
+For deep dives into specific areas of the project, please refer to the documentation files below:
 
-*   [**Patient Module Tests**](file:///home/dev/Desktop/project/Work/ERP/erp_1/doc/hospital/patient/README.md) - Detailed flow for registration and billing.
+*   **[Project Environment Setup](projectsetup.md)** - Instructions on configuring the `.env` file, setting up credentials, and managing parallel execution.
+*   **[Patient Module Tests](doc/hospital/patient/README.md)** - Detailed flow for patient registration, OPD ticketing, and billing verification.
+*   **[Doctor Module Tests](doc/hospital/doctor/README.md)** - Detailed clinical workflow covering prescriptions, vitals, diagnosis, investigations, and saving GP forms.
 
 ---
 
 ## Getting Started
 
-### 1. Start Selenium Grid (Docker)
+### 1. Environment Configuration
+Before running tests, ensure your `.env` file is set up correctly. See the **[Project Setup Guide](projectsetup.md)** for detailed instructions.
+
+### 2. Start Selenium Grid (Optional)
+If you are running tests against a local Docker Grid (ensure `IS_LOCAL_SETUP=false` in `.env`):
 ```bash
-docker compose up -d --scale chrome-node=3
+docker compose up -d --scale chrome-node=2
 ```
 
-### 2. Run Tests
+### 3. Run Tests
 ```bash
-# Run all tests
+# Run all tests in parallel
 dotnet test
 
-# Run tests for a specific module
-dotnet test --filter "FullyQualifiedName~Tests.Hospital.Patient"
+# Run tests for a specific category
+dotnet test --filter "Category=Patient"
+dotnet test --filter "Category=Doctor"
 ```
-
