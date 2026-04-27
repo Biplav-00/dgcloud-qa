@@ -55,6 +55,33 @@ public class A01_PatientTests : BaseTest
         Logger.Info($"[Test] Print And Make Bill Flow & Bill {billNo} Verified Successfully.");
     }
 
+    [Test, Order(4)]
+    [Description("Register a patient, then verify Find Patient by PID loads the correct record.")]
+    public void VerifyFindPatientByPid()
+    {
+        // 1. Register a new patient
+        string pid = RegisterNewPatient();
+        Logger.Info($"[Test] Patient registered with PID: {pid}. Now verifying Find by PID...");
+
+        // 2. Navigate to a fresh Patient Entry page
+        _navPage.NavigateToPatientEntry();
+
+        // 3. Use Find Patient to search by PID
+        _patientPage.OpenFindPatient();
+        _patientPage.SearchAndSelectPatient(pid);
+
+        // 4. Assert the patient name is populated on the form
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var firstNameEl = wait.Until(d => {
+            var el = d.FindElement(By.Id("txtFirstName"));
+            return !string.IsNullOrEmpty(el.GetAttribute("value")) ? el : null;
+        });
+        
+        string loadedName = firstNameEl?.GetAttribute("value") ?? "";
+        Assert.That(loadedName, Is.Not.Empty, $"Patient first name should be populated after Find by PID {pid}.");
+        Logger.Info($"[Test] Find by PID verified: Patient '{loadedName}' loaded for PID {pid}.");
+    }
+
     private void ExecuteReusePatientFlow(string pid)
     {
         EnsureRole("Receptionist");

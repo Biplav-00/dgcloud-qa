@@ -3,7 +3,7 @@
 This directory contains documentation for the automated Selenium tests covering the **Hospital -> Patient** sub-module.
 
 ## Overview
-The test suite ensures that patient registration and various OPD ticket flows (Blank, Sticker, and Billing) work correctly and are accurately recorded in the accounting system. The suite is optimized for **speed and parallel execution**.
+The test suite ensures that patient registration, various OPD ticket flows (Blank, Sticker, and Billing), and patient lookup work correctly and are accurately recorded in the accounting system. The suite is optimized for **speed and parallel execution**.
 
 ## Test Workflow
 The suite utilizes the **Receptionist** role and is designed to run multiple tests simultaneously without cross-contamination.
@@ -29,6 +29,13 @@ For **all three flows**, the test performs a strict verification in the Accounti
 2.  **Accounting Fallback**: If the popup is blocked, the test automatically searches for the patient's PID in the Accounting module and retrieves the **latest bill** from the results table.
 3.  **Detail View**: It clicks the **Patient Name** link to open the detailed invoice view, confirming the record exists in the system database.
 
+### Phase 5: Find Patient by PID
+A dedicated test verifies the **Find Patient** lookup feature:
+1.  **Register**: Creates a new patient and captures the PID.
+2.  **Navigate**: Goes to a fresh Patient Entry page.
+3.  **Search**: Opens the Find Patient modal, enters the numeric PID, and searches.
+4.  **Assert**: Verifies the patient's first name is populated on the form after selection.
+
 ---
 
 ## Parallel Execution Configuration
@@ -51,6 +58,7 @@ dotnet test --filter "Category=Patient"
 | **Print Blank** | `dotnet test --filter "Name=VerifyPrintBlankFlow"` |
 | **Print Sticker** | `dotnet test --filter "Name=VerifyPrintStickerFlow"` |
 | **Make Bill** | `dotnet test --filter "Name=VerifyPrintAndMakeBillFlow"` |
+| **Find by PID** | `dotnet test --filter "Name=VerifyFindPatientByPid"` |
 
 ---
 

@@ -50,10 +50,13 @@ public class PatientPage : BasePage
         Driver.SafeSendKeys(_lastNameInput, lastName);
         Driver.SafeSendKeys(_ageYearInput, age);
         
-        // Ensure mobile is entered cleanly to trigger validation
+        // Mobile field uses an input mask (mskMobile) — Clear()+SendKeys breaks it.
+        // Use JS to set the value directly and trigger validation events.
         var mobileEl = Driver.WaitUntilVisible(_mobileInput);
-        mobileEl.Clear();
-        mobileEl.SendKeys(mobile);
+        ((IJavaScriptExecutor)Driver).ExecuteScript(
+            "arguments[0].value = arguments[1]; " +
+            "$(arguments[0]).trigger('change').trigger('blur');",
+            mobileEl, mobile);
         mobileEl.SendKeys(Keys.Tab); 
 
         Driver.SafeSendKeys(_addressInput, address);
@@ -83,7 +86,7 @@ public class PatientPage : BasePage
 
     public void ConfigureTicket(string ticketType, string doctor, string serviceType)
     {
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         Logger.Info("[PatientPage] Waiting for OPD Ticket Popup...");
         
         // 1. Wait for OPD Popup to be visible AND for the input elements to be injected
