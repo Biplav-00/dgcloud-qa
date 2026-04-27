@@ -12,15 +12,21 @@ The test suite validates that the Doctor can correctly view prescriptions for re
 *   **Billing**: It generates an OPD ticket and creates a bill (Print Blank).
 *   **Verification**: It navigates to the **Accounting (Bill By Patient)** module to verify that the bill is correctly recorded. This ensures the patient is "active" in the system.
 
-### **Phase 2: Doctor Interaction**
-*   **Role Switch**: The test automatically switches roles to **Doctor**.
-*   **Search**: It navigates to the **General Prescription** page and searches for the specific Patient ID (PID) generated in Phase 1.
-*   **View**: It clicks the **View** action for the patient to confirm the prescription modal opens correctly.
+### **Phase 2: Clinical Consultation (as Doctor)**
+*   **Consultation Form**: Switches roles to **Doctor**, navigates to **General Prescription**, and opens the view for the new patient.
+*   **Clinical Data**: Automates the entry of **Vitals**, **Complains**, **Past History**, **Examination**, and **Diagnosis** (using rich text editors and bulleted lists).
+*   **Investigations**: Implements a robust laboratory ordering system:
+    *   **Categorization**: Selects specific categories (e.g., 'Lab').
+    *   **Keyword Search**: Types keywords (e.g., 'hiv', 'urine r') and waits for tree stabilization.
+    *   **Precise Selection**: Uses `aria-checked` validation to select specific items like **'HIV antibody 1 & 2(spot)'** without accidental toggling.
+    *   **Panel Verification**: Confirms items appear in the right-side summary panel before proceeding.
+*   **Treatment**: Adds medications (e.g., 'abc') and clinical notes.
+*   **Finalization**: Clicks **"Save And Print GP"** to complete the clinical lifecycle.
 
 ## **Project Structure**
-*   **Test Script**: `Tests/Hospital/Doctor/DoctorTests.cs`
+*   **Test Script**: `Tests/Hospital/02_Doctor/DoctorTests.cs`
 *   **Page Object**: `Pages/Hospital/Doctor/DoctorPrescriptionPage.cs`
-*   **Base Test**: `Tests/BaseTest.cs` (Handles shared setup and reporting)
+*   **Base Test**: `Tests/Shared/BaseTest.cs` (Handles shared setup and reporting)
 
 ## **Execution**
 To run only the Doctor module tests:

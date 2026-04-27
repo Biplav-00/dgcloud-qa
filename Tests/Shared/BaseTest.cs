@@ -150,6 +150,7 @@ public abstract class BaseTest
         patientPage.FillNewPatientForm(firstName, lastName, age, mobile, address);
         
         // Optimization: Wait specifically for the button to be clickable before clicking
+        Driver.SmartWait(2); 
         Driver.WaitForOverlaysToDisappear();
         patientPage.ClickAddPatientInfo();
         patientPage.ConfigureTicket("Private OPD", "", ""); 

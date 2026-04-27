@@ -18,27 +18,83 @@ namespace DGCloudTest.Tests
             _doctorPage = new DoctorPrescriptionPage(Driver);
         }
 
-        [Test, Order(4)]
-        [Description("Registers a patient, makes a bill, verifies it in accounting, then logs in as Doctor to view prescription.")]
-        public void VerifyDoctorViewPrescriptionFlow()
+        [Test, Order(1)]
+        [Description("Full Clinical Flow: Always registers a new patient for fresh testing.")]
+        public void VerifyDoctorFullPrescriptionFlow()
         {
-            // 1. Full Patient Setup (Registration + Billing + Accounting Verification)
-            var (targetPid, billNo) = RegisterAndVerifyPatientFlow();
-            Logger.Info($"[DoctorTest] Successfully prepared patient {targetPid} with bill {billNo}.");
-
-            // 2. Authenticate and change role to Doctor
+            // 1. Register a new patient (RegisterNewPatient handles the role switch to Receptionist internally)
+            string pid = RegisterNewPatient();
+            
+            // 2. Click 'Print Blank' - this is often required for the Doctor to be able to save/print GP
+            Logger.Info($"[DoctorTest] Performing Print Blank for fresh PID: {pid}");
+            var patientPage = new Pages.Hospital.Patient.PatientPage(Driver);
+            patientPage.ClickPrintBlank();
+            patientPage.HandlePrintWindow();
+            
+            // 3. Switch to Doctor and find the new patient
             EnsureRole("Doctor");
             _doctorPage.NavigateToGeneralPrescription();
+            _doctorPage.SearchPatient(pid);
+            
+            // 4. View and Fill Prescription Form
+            _doctorPage.ViewPrescriptionByPid(pid);
+            
+            // 5. Fill Complains
+            _doctorPage.FillComplains("fever");
+            
+            // 6. Fill Vitals (Default tab)
+            _doctorPage.FillVitals("175", "82", "99.1");
+            
+            // 7. Past History Tab
+            _doctorPage.SwitchToTab("#pastHistory");
+            _doctorPage.SetTinyMceContent("customsheetTinyMcePastHistory", "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.");
+            
+            // 8. Examination Tab
+            _doctorPage.SwitchToTab("#examination");
+            _doctorPage.SetListContent("customsheetTinyMceExamination", new List<string> {
+                "BP: 120/80 mmHg",
+                "Heart: No murmurs detected",
+                "Lungs: Bilateral clear breath sounds",
+                "Abdomen: Non-distended, soft",
+                "Reflexes: 2+ symmetric"
+            });
+            
+            // 9. Diagnosis Tab
+            _doctorPage.SwitchToTab("#diagnosis");
+            _doctorPage.SetListContent("customsheetTinyMceProvisionalDiagnosis", new List<string> {
+                "Viral Syndrome",
+                "Mild Respiratory Infection",
+                "Dehydration risk",
+                "Post-viral fatigue",
+                "Nutritional counseling advised"
+            });
+            
+            // 10. Investigations Tab
+            _doctorPage.SwitchToTab("#investigations");
+            Driver.SmartWait(5); // Increased to 5 sec as requested
+            _doctorPage.ClickLabCategory();
 
-            Logger.Info($"[DoctorTest] Searching for PID: {targetPid}");
-            _doctorPage.SearchPatient(targetPid);
-
-            // 3. Click 'View' for that patient
-            _doctorPage.ViewPrescriptionByPid(targetPid);
-
-            // 4. Final verification
-            Driver.SmartWait(3);
-            Logger.Info("[DoctorTest] Prescription view opened successfully.");
+            var investigations = new Dictionary<string, string> {
+                { "cbc", "cbc" },
+                { "sugar r", "sugar r" },
+                { "esr", "esr" },
+                { "hiv", "hiv antibody 1 & 2(spot)" },
+                { "urine r", "urine r" }
+            };
+            foreach (var test in investigations)
+            {
+                _doctorPage.AddInvestigation(test.Key, test.Value);
+            }
+            
+            // 11. Treatment Tab
+            _doctorPage.SwitchToTab("#treatment");
+            _doctorPage.AddTreatmentDrug("abc");
+            _doctorPage.SetTinyMceContent("customsheetTinyMceTreatmentNote", "Ensure patient stays hydrated. Follow up in 3 days if symptoms persist.");
+            
+            // 12. Save and Print
+            _doctorPage.SaveAndPrintGP();
+            
+            Logger.Info($"[DoctorTest] Full clinical prescription flow (with Investigations) verified successfully for PID: {pid}");
         }
     }
 }
