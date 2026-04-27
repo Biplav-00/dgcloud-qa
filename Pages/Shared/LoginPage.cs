@@ -1,7 +1,7 @@
 using OpenQA.Selenium;
 using DGCloudTest.Utilities;
 
-namespace DGCloudTest.Pages;
+namespace DGCloudTest.Pages.Shared;
 
 public class LoginPage : BasePage
 {

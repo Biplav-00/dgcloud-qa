@@ -16,13 +16,12 @@ public class BillVerificationPage
     public BillVerificationPage(IWebDriver driver)
     {
         Driver = driver;
-        Wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(20));
+        Wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
     }
 
     public void NavigateTo()
     {
-        string baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL")!;
-        Driver.Navigate().GoToUrl($"{baseUrl}/DTRG.Modules.Account/BillByPatient");
+        Driver.Navigate().GoToUrl($"{Config.AppBaseUrl}/DTRG.Modules.Account/BillByPatient");
         Logger.Info("[BillVerify] Navigated to Bill By Patient page.");
     }
 
@@ -33,6 +32,10 @@ public class BillVerificationPage
         
         IWebElement input = Wait.Until(ExpectedConditions.ElementIsVisible(By.Id("invoiceItem")));
         
+        // Capture old table content if it exists to detect refresh
+        string oldTableContent = "";
+        try { oldTableContent = Driver.FindElement(By.Id("tableBillSummary")).Text; } catch { }
+
         // Try searching with Full PID first, then Numeric
         string[] searchTerms = { fullPid, numericPid };
         
@@ -40,14 +43,12 @@ public class BillVerificationPage
         {
             input.Clear();
             input.SendKeys(term);
-            Driver.SmartWait(2);
+            Driver.SmartWait(1);
             
-            // Try to click an autocomplete item if it appears
             try {
-                var autocompleteItem = Driver.FindElements(By.CssSelector(".ui-menu-item, .ui-autocomplete-item, .autocomplete-result")).FirstOrDefault(e => e.Displayed);
+                var autocompleteItem = Driver.FindElements(By.CssSelector(".ui-menu-item")).FirstOrDefault(e => e.Displayed);
                 if (autocompleteItem != null) {
                     autocompleteItem.Click();
-                    Logger.Info($"[BillVerify] Selected patient from dropdown for term: {term}");
                 } else {
                     input.SendKeys(Keys.Enter);
                 }
@@ -55,14 +56,19 @@ public class BillVerificationPage
                 input.SendKeys(Keys.Enter);
             }
             
-            Driver.SmartWait(5);
-            
-            // Check if results appeared (look for any 'OPD' or 'Bill No')
-            if (Driver.PageSource.Contains("OPD") || Driver.PageSource.Contains("Bill No"))
-            {
-                Logger.Info("[BillVerify] Results detected on page.");
+            // Wait for table to refresh (Increase to 10s for parallel stability)
+            var searchWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
+            try {
+                searchWait.Until(d => {
+                    var table = d.FindElements(By.Id("tableBillSummary")).FirstOrDefault();
+                    if (table == null) return false;
+                    string content = table.Text;
+                    // Ensure the content actually looks like a bill list
+                    return (content != oldTableContent && content.Contains("OPD")) || content.Contains(numericPid);
+                });
+                Logger.Info("[BillVerify] Search results refreshed.");
                 return;
-            }
+            } catch { continue; }
         }
     }
 
@@ -81,8 +87,8 @@ public class BillVerificationPage
         string sequenceNo = parts[1];     // "1979"
         
         Logger.Info($"[BillVerify] Searching for visible match: No='{sequenceNo}', Type='{billType}'");
-
-        var verifyWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(20));
+        
+        var verifyWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
         try {
             var element = verifyWait.Until(d => {
                 // XPath matches what you see on the screen:
@@ -106,7 +112,7 @@ public class BillVerificationPage
                     Driver.SafeClick(previewLink);
                     
                     // Wait a moment for the preview modal/window to appear
-                    Driver.SmartWait(5);
+                    Driver.SmartWait(2);
                 } catch (Exception ex) {
                     Logger.Warn("[BillVerify] Could not click preview link: " + ex.Message);
                 }
@@ -114,8 +120,38 @@ public class BillVerificationPage
                 return true;
             }
         } catch {
-            Logger.Error($"[BillVerify] Bill row NOT found for No: {sequenceNo}, Type: {billType} after 20s.");
+            Logger.Error($"[BillVerify] Bill row NOT found for No: {sequenceNo}, Type: {billType} after 4s.");
         }
         return false;
+    }
+
+    public string GetLatestBillNo()
+    {
+        Logger.Info("[BillVerify] Attempting to extract latest Bill No from results table...");
+        try {
+            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
+            var row = wait.Until(d => {
+                var rows = d.FindElements(By.XPath("//table[@id='tableBillSummary']//tr[td]"));
+                foreach (var r in rows) {
+                    var no = r.FindElement(By.XPath("td[3]")).Text.Trim();
+                    var type = r.FindElement(By.XPath("td[4]")).Text.Trim();
+                    if (!string.IsNullOrEmpty(no) && !no.Contains("0.00") && !string.IsNullOrEmpty(type)) {
+                        return r;
+                    }
+                }
+                return null;
+            });
+
+            if (row != null) {
+                var noCell = row.FindElement(By.XPath("td[3]"));
+                var typeCell = row.FindElement(By.XPath("td[4]"));
+                string billNo = $"{typeCell.Text.Trim()}/{noCell.Text.Trim()}";
+                Logger.Info($"[BillVerify] Captured latest Bill No from table: {billNo}");
+                return billNo;
+            }
+        } catch (Exception ex) {
+            Logger.Warn("[BillVerify] Could not extract latest bill no: " + ex.Message);
+        }
+        return string.Empty;
     }
 }

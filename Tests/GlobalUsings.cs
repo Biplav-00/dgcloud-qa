@@ -6,5 +6,5 @@ global using Allure.NUnit;
 global using Allure.NUnit.Attributes;
 global using NUnit.Framework.Interfaces;
 
-[assembly: Parallelizable(ParallelScope.All)]
+[assembly: Parallelizable(ParallelScope.Children)]
 [assembly: LevelOfParallelism(3)]

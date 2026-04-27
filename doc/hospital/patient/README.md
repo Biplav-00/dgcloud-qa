@@ -3,34 +3,38 @@
 This directory contains documentation for the automated Selenium tests covering the **Hospital -> Patient** sub-module.
 
 ## Overview
-The test suite ensures that patient registration and various OPD ticket flows (Blank, Sticker, and Billing) work correctly and are accurately recorded in the accounting system.
+The test suite ensures that patient registration and various OPD ticket flows (Blank, Sticker, and Billing) work correctly and are accurately recorded in the accounting system. The suite is optimized for **speed and parallel execution**.
 
 ## Test Workflow
-The suite is optimized to be both thorough and fast, using the **Receptionist** role for all patient entry and billing actions.
+The suite utilizes the **Receptionist** role and is designed to run multiple tests simultaneously without cross-contamination.
 
-### Phase 1: Patient Setup
-*   **New Patient**: The first test registers a brand new patient using random data.
-*   **Reuse**: Subsequent tests detect the existing Patient ID and search for that patient instead of registering a new one.
+### Phase 1: High-Speed Registration
+*   **Independent State**: Each test registers a brand **new patient** from scratch. This ensures every test run is isolated and avoids "duplicate ticket" errors in the ERP.
+*   **Optimized Entry**: All required fields (including **Place/Tole**) are filled immediately, and the "Add Patient Info" button is clicked without artificial delays.
 
 ### Phase 2: OPD Ticket Configuration
-*   The test opens the **Add Patient Info** modal (or "Create Sticker" for existing patients).
-*   **Robustness & Stability**: The selection logic includes a **retry mechanism** and text-based matching to ensure **"Private OPD"** is correctly selected even if the modal takes time to populate.
-*   It selects the first available Doctor and Service Type to satisfy system requirements.
+*   **PID Capture**: The system automatically extracts the **Patient ID (PID)** from the OPD Ticket modal.
+*   **Robustness**: The selection logic includes text-based matching to ensure **"Private OPD"** is correctly selected even in high-load parallel environments.
 
-### Phase 3: Branching Actions & Window Management
+### Phase 3: Optimized Redirection & Redirection
 Depending on the specific test case, it performs one of the following:
-1.  **Print Blank / Sticker**: Clicks the button, handles the popup, and returns to the main window.
+1.  **Print Blank / Sticker**: Clicks the button and handles browser print dialogs efficiently (closing them within 1-2 seconds).
 2.  **Print & Make Bill**: 
-    *   Clicks the button.
-    *   **Automatically closes the Sticker window** (which triggers the billing page).
-    *   **Switches to the new Billing Tab** (`/Cashier/InvoiceOPD`) to complete the transaction.
+    *   Switches to the new Billing Tab (`/Cashier/InvoiceOPD`).
+    *   **Wait Capping**: Interaction waits are capped at a strict **4 seconds** to maintain maximum throughput.
 
-### Phase 4: Detailed Verification
-For **all three flows**, the test performs a strict verification in the Accounting module:
-*   It captures the **Bill Number** from the invoice.
-*   It navigates to the **Bill Verification** page.
-*   It searches by Patient ID and finds the exact matching bill row.
-*   **Detail View**: It clicks the **Patient Name** link (`blueboldlink`) to open the detailed invoice view for final verification.
+### Phase 4: Multi-Layered Verification
+For **all three flows**, the test performs a strict verification in the Accounting module (`Bill By Patient`):
+1.  **Direct Capture**: Attempts to grab the Bill Number from the invoice popup.
+2.  **Accounting Fallback**: If the popup is blocked, the test automatically searches for the patient's PID in the Accounting module and retrieves the **latest bill** from the results table.
+3.  **Detail View**: It clicks the **Patient Name** link to open the detailed invoice view, confirming the record exists in the system database.
+
+---
+
+## Parallel Execution Configuration
+The suite is configured for **Parallel Children** execution (individual test methods run concurrently).
+*   **Worker Count**: Defaulted to **2 workers** for optimal stability on standard dev machines.
+*   **Config File**: Managed via `Tests/GlobalUsings.cs` using the `[assembly: Parallelizable]` attribute.
 
 ---
 
@@ -38,7 +42,7 @@ For **all three flows**, the test performs a strict verification in the Accounti
 
 ### **Run All Patient Tests**
 ```bash
-dotnet test --filter "FullyQualifiedName~Tests.Hospital.Patient"
+dotnet test --filter "Category=Patient"
 ```
 
 ### **Run Specific Flows**

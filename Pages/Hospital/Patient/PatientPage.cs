@@ -2,6 +2,7 @@ using OpenQA.Selenium;
 using DGCloudTest.Utilities;
 using OpenQA.Selenium.Support.UI;
 using SeleniumExtras.WaitHelpers;
+using DGCloudTest.Pages.Shared;
 
 namespace DGCloudTest.Pages.Hospital.Patient;
 
@@ -15,6 +16,7 @@ public class PatientPage : BasePage
     private readonly By _ageYearInput     = By.Id("txtYear");
     private readonly By _mobileInput      = By.CssSelector("input[name*='MobileNo']");
     private readonly By _addressInput     = By.Id("txtAddress");
+    private readonly By _placeInput       = By.Id("txtPlace");
     private readonly By _addPatientInfoBtn = By.XPath("//button[contains(., 'Add Patient Info')]");
     private readonly By _createPrescriptionBtn = By.CssSelector("#npe_stickerPrint a.btn_blue");
     private readonly By _prescriptionSpanXPath = By.XPath("//span[contains(., 'Priscription') or contains(., 'Sticker')]");
@@ -27,6 +29,10 @@ public class PatientPage : BasePage
     private readonly By _printBlankBtn    = By.CssSelector("a.btn_blue[onclick*='PrintBlankGP'], a.btn_blue[onclick*='PrintBlank']");
     private readonly By _printStickerBtn  = By.CssSelector("a.btn_orange[onclick*='PrintOPDSticker']");
     private readonly By _printAndMakeBillBtn = By.XPath("//a[contains(@class, 'btn_lime') and contains(@onclick, 'PrintAndMakeBill')]");
+    
+    // ── PID Extraction Locators ──────────────────────────────────────────
+    private readonly By _patientPidHidden = By.Id("patientPID");
+    private readonly By _patientPidLabel  = By.Id("lblPIDNo");
     
     // ── Billing Popup ────────────────────────────────────────────────────
     private readonly By _saveAndPrintBillBtn = By.Id("btnSaveAndPrintInvoice");
@@ -43,53 +49,60 @@ public class PatientPage : BasePage
         Driver.SafeSendKeys(_firstNameInput, firstName);
         Driver.SafeSendKeys(_lastNameInput, lastName);
         Driver.SafeSendKeys(_ageYearInput, age);
-        Driver.SafeSendKeys(_mobileInput, mobile);
+        
+        // Ensure mobile is entered cleanly to trigger validation
+        var mobileEl = Driver.WaitUntilVisible(_mobileInput);
+        mobileEl.Clear();
+        mobileEl.SendKeys(mobile);
+        mobileEl.SendKeys(Keys.Tab); 
+
         Driver.SafeSendKeys(_addressInput, address);
+        
+        // Fill Place/Tole if it exists
+        try {
+            Driver.SafeSendKeys(_placeInput, "Kathmandu"); 
+        } catch { }
     }
 
     public void ClickAddPatientInfo()
     {
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
-        
-        // Wait for any overlays to clear
-        Driver.SmartWait(3);
-        
-        IWebElement? btn = null;
+        Logger.Info("[PatientPage] Clicking 'Add Patient Info' immediately...");
         try {
-            // Priority: 1. Prescription link (#npe_stickerPrint a), 2. Prescription span, 3. Add button, 4. Any blue btn
-            var anyBlueBtn = By.CssSelector("button.btn_blue, a.btn_blue, .btn_blue");
-            btn = Driver.FindElements(_createPrescriptionBtn).FirstOrDefault(e => e.Displayed)
-               ?? Driver.FindElements(_prescriptionSpanXPath).FirstOrDefault(e => e.Displayed)
-               ?? Driver.FindElements(_addPatientInfoBtn).FirstOrDefault(e => e.Displayed)
-               ?? Driver.FindElements(anyBlueBtn).FirstOrDefault(e => e.Displayed);
-            
-            if (btn == null) {
-                Logger.Warn("[PatientPage] No obvious blue action button found. Waiting for any blue button...");
-                btn = wait.Until(ExpectedConditions.ElementToBeClickable(anyBlueBtn));
-            }
-        } catch (Exception ex) {
-            Logger.Error("[PatientPage] Error finding action button: " + ex.Message);
-            throw;
-        }
-
-        string btnText = btn.Text;
-        try {
+            var btn = Driver.WaitUntilVisible(_addPatientInfoBtn, 4);
             ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].scrollIntoView(true);", btn);
             btn.Click();
-            Logger.Info($"[PatientPage] Clicked '{btnText}'.");
-        } catch (Exception) {
-            Logger.Warn($"[PatientPage] Normal click failed for '{btnText}', attempting JS click.");
-            ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", btn);
-            Logger.Info($"[PatientPage] Clicked '{btnText}' via JS.");
+        } catch {
+            Logger.Warn("[PatientPage] Standard Add button not visible, trying JS fallback on any blue button.");
+            var anyBlueBtn = By.CssSelector("button.btn_blue, a.btn_blue, .btn_blue");
+            try {
+                var btn = Driver.FindElement(anyBlueBtn);
+                ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", btn);
+            } catch { throw; }
         }
     }
 
     public void ConfigureTicket(string ticketType, string doctor, string serviceType)
     {
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(20));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        Logger.Info("[PatientPage] Waiting for OPD Ticket Popup...");
         
         // 1. Wait for OPD Popup to be visible AND for the input elements to be injected
-        wait.Until(ExpectedConditions.ElementIsVisible(_ticketTypeSelect));
+        try {
+            wait.Until(d => {
+                try {
+                    var alert = d.SwitchTo().Alert();
+                    Logger.Warn($"[PatientPage] Alert detected during ticket config: {alert.Text}");
+                    alert.Accept();
+                } catch (NoAlertPresentException) { }
+
+                var elements = d.FindElements(_ticketTypeSelect);
+                return elements.Count > 0 && elements.First().Displayed;
+            });
+        } catch (Exception ex) {
+            Logger.Error($"[PatientPage] OPD Ticket Popup failed to appear: {ex.Message}");
+            throw;
+        }
+
         Logger.Info("[PatientPage] OPD Ticket Popup visible. Attempting to select ticket...");
 
         IJavaScriptExecutor js = (IJavaScriptExecutor)Driver;
@@ -158,7 +171,7 @@ public class PatientPage : BasePage
         Logger.Info("[PatientPage] Clicked 'Print And Make Bill'. Starting tab management...");
         Driver.SafeClick(_printAndMakeBillBtn);
         
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(30));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
         
         try {
             // Wait for and switch to the Billing Tab, closing any sticker windows along the way
@@ -196,7 +209,7 @@ public class PatientPage : BasePage
                 // Extra wait for the billing form to be interactive
                 wait.Until(d => d.FindElements(_saveAndPrintBillBtn).Count > 0);
             } else {
-                throw new Exception("Billing tab not found after 30 seconds.");
+                throw new Exception("Billing tab not found after 4 seconds.");
             }
 
         } catch (Exception ex) {
@@ -209,7 +222,7 @@ public class PatientPage : BasePage
     public string ClickSaveAndPrintBill()
     {
         Logger.Info("[PatientPage] Preparing to Save and Print Bill...");
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(30));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
         string billNo = string.Empty;
         
         // 1. Wait for any 'Loading' indicators to disappear
@@ -224,6 +237,17 @@ public class PatientPage : BasePage
         // 2. Wait for Patient Name/Details to be populated (usually has PID No)
         try {
             wait.Until(d => d.FindElements(By.XPath("//*[contains(text(), 'PID No')]")).Any(e => e.Displayed));
+            
+            // Also wait for the hidden patient search input to be populated (prevents "Please choose patient" alert)
+            try {
+                wait.Until(d => {
+                    var val = d.FindElement(By.Id("invoiceItem")).GetAttribute("value");
+                    return !string.IsNullOrEmpty(val);
+                });
+            } catch { /* Fallback if ID is different, but log it */ 
+                Logger.Warn("[PatientPage] invoiceItem value not detected, proceeding anyway...");
+            }
+            
             Logger.Info("[PatientPage] Patient details loaded on billing page.");
         } catch (Exception) {
             Logger.Warn("[PatientPage] WARNING: Patient details (PID No) not detected before clicking save.");
@@ -242,6 +266,15 @@ public class PatientPage : BasePage
                 Driver.SmartWait(1);
                 btn.Click();
                 Logger.Info("[PatientPage] Clicked 'Save and Print Bill'.");
+
+                // Check for immediate validation alerts (e.g. "Please choose patient")
+                try {
+                    var alert = Driver.SwitchTo().Alert();
+                    string alertText = alert.Text;
+                    Logger.Warn($"[PatientPage] Validation alert detected: {alertText}");
+                    alert.Accept();
+                    throw new Exception($"Billing validation failed: {alertText}");
+                } catch (NoAlertPresentException) { /* Good, no alert */ }
             }
         } catch (Exception ex) {
             Logger.Warn("[PatientPage] Failed to click 'Save and Print Bill' button: " + ex.Message);
@@ -259,47 +292,46 @@ public class PatientPage : BasePage
             okBtn.Click(); 
             Logger.Info("[PatientPage] Confirmed Save and Print (clicked OK).");
 
-            // 5. Wait for the NEW invoice window/tab to open
-            Logger.Info("[PatientPage] Waiting for invoice window...");
-            string? invoiceHandle = wait.Until(d => {
+            // 5. Wait for the NEW invoice window/tab to open (Reduce timeout to 3s as requested)
+            Logger.Info("[PatientPage] Waiting for invoice window (3s timeout)...");
+            var quickWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(3));
+            string? capturedBillNo = quickWait.Until(d => {
                 var currentHandles = d.WindowHandles;
-                return currentHandles.FirstOrDefault(h => !existingHandles.Contains(h));
-            });
-            
-            if (invoiceHandle != null)
-            {
-                Driver.SwitchTo().Window(invoiceHandle);
-                Logger.Info($"[PatientPage] Switched to invoice window. URL: {Driver.Url}");
+                var newHandles = currentHandles.Where(h => !existingHandles.Contains(h)).ToList();
                 
-                // 6. Extract Bill No from page source or text
-                try {
-                    wait.Until(d => d.FindElement(By.TagName("body")).Displayed);
-                } catch { Driver.SmartWait(2); }
-
-                string pageSource = Driver.PageSource;
-                var match = System.Text.RegularExpressions.Regex.Match(pageSource, @"Bill No:\s*([\w/]+)");
-                if (match.Success)
-                {
-                    billNo = match.Groups[1].Value;
-                    Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO: {billNo}");
-                }
-                else
+                foreach (var handle in newHandles)
                 {
                     try {
-                        string bodyText = Driver.FindElement(By.TagName("body")).Text;
-                        match = System.Text.RegularExpressions.Regex.Match(bodyText, @"Bill No:\s*([\w/]+)");
-                        if (match.Success)
-                        {
+                        d.SwitchTo().Window(handle);
+                        string source = d.PageSource;
+                        // Matches "Bill No: OPD/123/456" or "Bill No : OPD/123/456"
+                        var match = System.Text.RegularExpressions.Regex.Match(source, @"Bill No\s*[:\-]\s*([\w/]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (match.Success) {
                             billNo = match.Groups[1].Value;
-                            Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO (from Text): {billNo}");
+                            return handle;
+                        }
+                        
+                        string bodyText = d.FindElement(By.TagName("body")).Text;
+                        match = System.Text.RegularExpressions.Regex.Match(bodyText, @"Bill No\s*[:\-]\s*([\w/]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (match.Success) {
+                            billNo = match.Groups[1].Value;
+                            return handle;
                         }
                     } catch { }
                 }
-
+                return null;
+            });
+            
+            if (capturedBillNo != null)
+            {
+                Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO: {billNo} from window {capturedBillNo}");
                 // Close invoice window and return to the billing tab
                 Driver.Close();
                 Driver.SwitchTo().Window(originalWindow);
                 Logger.Info("[PatientPage] Returned to billing window.");
+            }
+            else {
+                Logger.Warn("[PatientPage] Could not find Bill No in any new window.");
             }
         } catch (Exception ex) {
             Logger.Warn("[PatientPage] Error during bill capture: " + ex.Message);
@@ -310,8 +342,14 @@ public class PatientPage : BasePage
 
     public void HandlePrintWindow()
     {
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
-        var originalWindow = Driver.CurrentWindowHandle;
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(6));
+        string originalWindow;
+        try { 
+            originalWindow = Driver.CurrentWindowHandle; 
+        } catch { 
+            Logger.Warn("[PatientPage] Could not get current window handle.");
+            return; 
+        }
         bool isLocal = Environment.GetEnvironmentVariable("IS_LOCAL_SETUP")?.ToLower() == "true";
 
         try
@@ -328,7 +366,7 @@ public class PatientPage : BasePage
                         Logger.Info($"[PatientPage] Handling/Closing secondary window: {Driver.Url}");
                         
                         if (isLocal) {
-                            Driver.SmartWait(3);
+                            Driver.SmartWait(1);
                         }
 
                         // Force close the window
@@ -359,7 +397,7 @@ public class PatientPage : BasePage
                 if (currentUrl.Contains("Invoice") || currentUrl.Contains("Cashier")) {
                     Logger.Warn($"[PatientPage] Main window redirected to {currentUrl}. Navigating back.");
                     Driver.Navigate().Back();
-                    Driver.SmartWait(2);
+                    Driver.SmartWait(1);
                 }
             } catch { }
         }
@@ -368,17 +406,53 @@ public class PatientPage : BasePage
     public string GetPatientId()
     {
         Logger.Info("[PatientPage] Attempting to extract Patient ID (PID)...");
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
         try {
-            var element = wait.Until(d => d.FindElement(By.XPath("//*[contains(text(), 'PID No')]")));
-            string text = element.Text; 
-            // Matches 0003964-210426 format
-            var match = System.Text.RegularExpressions.Regex.Match(text, @"PID No\s*:\s*([\w-]+)");
-            if (match.Success) {
-                string pid = match.Groups[1].Value;
-                Logger.Info($"[PatientPage] Captured PID: {pid}");
-                return pid;
-            }
+            // 1. Check for any unexpected alerts first
+            try {
+                var alert = Driver.SwitchTo().Alert();
+                string alertText = alert.Text;
+                Logger.Warn($"[PatientPage] Unexpected alert detected: {alertText}");
+                alert.Accept();
+                if (alertText.Contains("Unable to Update")) return string.Empty;
+            } catch (NoAlertPresentException) { /* No alert, continue */ }
+
+            // 2. Wait for the PID to be present and non-empty
+            return wait.Until(d => {
+                string? pid = null;
+                
+                // Try hidden input first (value attribute)
+                var hiddenElements = d.FindElements(_patientPidHidden);
+                if (hiddenElements.Any()) {
+                    pid = hiddenElements.First().GetAttribute("value");
+                }
+                
+                // If empty, try the label span (text)
+                if (string.IsNullOrEmpty(pid) || pid == "0") {
+                    var labelElements = d.FindElements(_patientPidLabel);
+                    if (labelElements.Any()) {
+                        pid = labelElements.First().Text;
+                    }
+                }
+
+                // Fallback: search by text "PID No"
+                if (string.IsNullOrEmpty(pid) || pid == "0") {
+                    var elements = d.FindElements(By.XPath("//*[contains(text(), 'PID No')]"));
+                    foreach (var el in elements) {
+                        var match = System.Text.RegularExpressions.Regex.Match(el.Text, @"PID No\s*:\s*([\w-]+)");
+                        if (match.Success) {
+                            pid = match.Groups[1].Value;
+                            break;
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(pid) && pid.Trim() != "0") {
+                    Logger.Info($"[PatientPage] Captured PID: {pid}");
+                    return pid;
+                }
+                return null;
+            });
         } catch (Exception ex) {
             Logger.Warn("[PatientPage] Could not extract PID: " + ex.Message);
         }
@@ -397,7 +471,7 @@ public class PatientPage : BasePage
         string numericPid = fullPid.Split('-')[0].TrimStart('0');
         Logger.Info($"[PatientPage] Searching for Patient PID: {numericPid} (Original: {fullPid})");
 
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
         
         // 1. Switch to the Search Iframe
         wait.Until(ExpectedConditions.FrameToBeAvailableAndSwitchToIt(_searchIframe));
@@ -417,32 +491,28 @@ public class PatientPage : BasePage
             input?.SendKeys(numericPid + Keys.Enter);
         }
 
-        Driver.SmartWait(3); // Wait for search results to populate
+        Driver.SmartWait(2); // Wait for search results to populate
 
         // 3. Click Select
         try {
-            wait.Until(ExpectedConditions.ElementToBeClickable(_selectPatientBtn));
-            Driver.SafeClick(_selectPatientBtn);
-            Logger.Info("[PatientPage] Clicked 'Select' on patient record.");
+            var selectBtn = wait.Until(ExpectedConditions.ElementToBeClickable(_selectPatientBtn));
+            ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", selectBtn);
+            Logger.Info("[PatientPage] Clicked 'Select' on patient record (via JS).");
         } catch (Exception ex) {
             Logger.Warn("[PatientPage] Failed to click 'Select' button: " + ex.Message);
-            // Try JS click as fallback
-            try {
-                var btn = Driver.FindElement(_selectPatientBtn);
-                ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", btn);
-                Logger.Info("[PatientPage] Clicked 'Select' via JS.");
-            } catch { throw; }
+            throw;
         }
 
-        // 4. Switch back to main content
+        // 4. Switch back to main content and wait for the UI to update
         Driver.SwitchTo().DefaultContent();
-        Logger.Info("[PatientPage] Switched back to main content.");
+        Driver.SmartWait(2); 
+        Logger.Info("[PatientPage] Switched back to main content and waited for refresh.");
     }
 
     public string GetPatientIdFromBillingPage()
     {
         try {
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
+            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
             var pidElement = wait.Until(d => d.FindElement(By.XPath("//*[contains(text(), 'PID No')]")));
             string text = pidElement.Text;
             // Format is usually "PID No : 0004061-230426"

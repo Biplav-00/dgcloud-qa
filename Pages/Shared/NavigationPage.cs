@@ -1,8 +1,9 @@
 using OpenQA.Selenium;
 using DGCloudTest.Utilities;
 using OpenQA.Selenium.Support.UI;
+using SeleniumExtras.WaitHelpers;
 
-namespace DGCloudTest.Pages;
+namespace DGCloudTest.Pages.Shared;
 
 public class NavigationPage : BasePage
 {
@@ -16,11 +17,16 @@ public class NavigationPage : BasePage
 
     public void SwitchRole(string roleName)
     {
-        // 1. Click user profile to open menu
-        Driver.SafeClick(_userProfileDropdown);
+        // Ensure no modals are blocking the click
+        Driver.WaitForOverlaysToDisappear();
+
+        // 1. Click user profile to open menu (Using JS to avoid header interception)
+        var profile = Driver.WaitUntilVisible(_userProfileDropdown);
+        ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", profile);
         
-        // 2. Click Change Role
-        Driver.SafeClick(_changeRoleLink);
+        // 2. Click Change Role (Using JS to avoid header interception)
+        var changeRole = Driver.WaitUntilVisible(_changeRoleLink);
+        ((IJavaScriptExecutor)Driver).ExecuteScript("arguments[0].click();", changeRole);
         
         // 3. Select Role using Select2 logic
         Driver.SafeClick(_roleSelect2Container);
@@ -32,7 +38,7 @@ public class NavigationPage : BasePage
         Driver.SafeClick(_switchRoleBtn);
         
         // Wait for the dashboard to be ready before navigating away
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
         wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException), typeof(NoSuchElementException));
         wait.Until(d => {
             if (d.Url.Contains("Home/Index")) return true;
@@ -44,14 +50,15 @@ public class NavigationPage : BasePage
     public void NavigateToPatientEntry()
     {
         Logger.Info("Navigating to Patient Entry URL...");
-        string baseUrl = Environment.GetEnvironmentVariable("APP_BASE_URL");
-        if (string.IsNullOrEmpty(baseUrl)) throw new Exception("Environment variable 'APP_BASE_URL' is missing.");
+        Driver.Navigate().GoToUrl($"{Config.AppBaseUrl}/Patient/NewPatientEntry");
         
-        Driver.Navigate().GoToUrl($"{baseUrl}/Patient/NewPatientEntry");
-        
-        // Verify we are actually on the page
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(15));
+        // Verify we are actually on the page and the form is ready
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
         wait.Until(d => d.Url.Contains("Patient", StringComparison.OrdinalIgnoreCase));
+        
+        // Wait specifically for the first name input to ensure the form is loaded
+        wait.Until(ExpectedConditions.ElementIsVisible(By.Id("txtFirstName")));
+        
         Logger.Info("Arrived at Patient Entry Form.");
     }
 }
