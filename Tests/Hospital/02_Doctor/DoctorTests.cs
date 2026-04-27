@@ -69,7 +69,24 @@ namespace DGCloudTest.Tests
                 "Nutritional counseling advised"
             });
             
-            // 10. Investigations Tab
+            // 10. Treatment Tab
+            _doctorPage.SwitchToTab("#treatment");
+            _doctorPage.AddTreatmentDrug("abc");
+            _doctorPage.SetListContent("customsheetTinyMceTreatmentNote", new List<string> {
+                "Ensure patient stays hydrated",
+                "Take medications after meals",
+                "Follow up in 3 days if symptoms persist"
+            });
+
+            // 10.5 Advice Tab (Assuming standard naming convention)
+            _doctorPage.SwitchToTab("#advice");
+            _doctorPage.SetListContent("customsheetTinyMceAdvice", new List<string> {
+                "Drink plenty of warm fluids",
+                "Avoid cold and dusty environments",
+                "Rest for at least 8 hours a day"
+            });
+
+            // 11. Investigations Tab
             _doctorPage.SwitchToTab("#investigations");
             Driver.SmartWait(5); // Increased to 5 sec as requested
             _doctorPage.ClickLabCategory();
@@ -86,13 +103,9 @@ namespace DGCloudTest.Tests
                 _doctorPage.AddInvestigation(test.Key, test.Value);
             }
             
-            // 11. Treatment Tab
-            _doctorPage.SwitchToTab("#treatment");
-            _doctorPage.AddTreatmentDrug("abc");
-            _doctorPage.SetTinyMceContent("customsheetTinyMceTreatmentNote", "Ensure patient stays hydrated. Follow up in 3 days if symptoms persist.");
-            
             // 12. Save and Print
-            _doctorPage.SaveAndPrintGP();
+            bool printSuccess = _doctorPage.SaveAndPrintGP();
+            Assert.That(printSuccess, Is.True, "The print window did not open after clicking Save And Print GP.");
             
             Logger.Info($"[DoctorTest] Full clinical prescription flow (with Investigations) verified successfully for PID: {pid}");
         }

@@ -237,10 +237,44 @@ namespace DGCloudTest.Pages.Hospital.Doctor
             ClickSaveButton("Save GP");
         }
 
-        public void SaveAndPrintGP()
+        public bool SaveAndPrintGP()
         {
             Logger.Info("[DoctorPage] Saving and Printing General Prescription...");
+            
+            string originalWindow = Driver.CurrentWindowHandle;
+            var existingHandles = Driver.WindowHandles;
+            
             ClickSaveButton("Save And Print GP");
+            
+            // Verify a print window/tab opened
+            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
+            bool printWindowOpened = false;
+            try {
+                wait.Until(d => d.WindowHandles.Count > existingHandles.Count);
+                printWindowOpened = true;
+                
+                // Close all new windows (print previews)
+                var newHandles = Driver.WindowHandles.Where(h => !existingHandles.Contains(h)).ToList();
+                foreach (var handle in newHandles)
+                {
+                    try {
+                        Driver.SwitchTo().Window(handle);
+                        Logger.Info($"[DoctorPage] Print window opened: {Driver.Url}");
+                        Driver.Close();
+                    } catch { }
+                }
+                
+                Driver.SwitchTo().Window(originalWindow);
+                Logger.Info("[DoctorPage] Print window verified and closed. Returned to main window.");
+            } catch (WebDriverTimeoutException) {
+                Logger.Warn("[DoctorPage] No print window detected after Save And Print GP.");
+                // Check if it printed in-page (some setups use window.print() on the same tab)
+                try {
+                    Driver.SwitchTo().Window(originalWindow);
+                } catch { }
+            }
+            
+            return printWindowOpened;
         }
 
         private void ClickSaveButton(string buttonText)
