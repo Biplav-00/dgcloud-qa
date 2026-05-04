@@ -24,6 +24,7 @@ For deep dives into specific areas of the project, please refer to the documenta
 *   **[Project Environment Setup](projectsetup.md)** - Instructions on configuring the `.env` file, setting up credentials, and managing parallel execution.
 *   **[Patient Module Tests](doc/hospital/patient/README.md)** - Detailed flow for patient registration, OPD ticketing, and billing verification.
 *   **[Doctor Module Tests](doc/hospital/doctor/README.md)** - Detailed clinical workflow covering prescriptions, vitals, diagnosis, investigations, and saving GP forms.
+*   **[Cashier OPD Module Tests](doc/hospital/cashier_opd/README.md)** - Billing and invoicing flow tied to clinical investigations.
 
 ---
 
@@ -40,10 +41,29 @@ docker compose up -d --scale chrome-node=2
 
 ### 3. Run Tests
 ```bash
-# Run all tests in parallel
+# Run all tests (executes in parallel as configured)
 dotnet test
 
 # Run tests for a specific category
 dotnet test --filter "Category=Patient"
-dotnet test --filter "Category=Doctor"
+dotnet test --filter "Category=Doctor|Category=CashierOPD"
 ```
+
+## Parallel Execution
+
+The suite is configured for **Parallel Children** execution, meaning individual test methods within a class run concurrently where possible.
+
+### Adjusting Parallelism Level
+To change the number of concurrent tests:
+1.  Open **[Tests/GlobalUsings.cs](Tests/GlobalUsings.cs)**.
+2.  Update the value in `[assembly: LevelOfParallelism(4)]`.
+
+### Scaling Infrastructure
+If running on Selenium Grid, ensure you scale your nodes to match your parallelism level:
+```bash
+docker compose up -d --scale chrome-node=4
+```
+
+> [!NOTE]
+> Some complex clinical workflows (Doctor and Cashier OPD) are marked as `NonParallelizable` to prevent data and session conflicts within the ERP. These will always run sequentially.
+
