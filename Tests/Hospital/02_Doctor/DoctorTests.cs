@@ -6,7 +6,7 @@ using Allure.NUnit.Attributes;
 
 namespace DGCloudTest.Tests
 {
-    [TestFixture, Category("Doctor")]
+    [TestFixture, Category("Doctor"), NonParallelizable]
     [AllureSuite("Hospital - Doctor Module")]
     public class A02_DoctorTests : BaseTest
     {

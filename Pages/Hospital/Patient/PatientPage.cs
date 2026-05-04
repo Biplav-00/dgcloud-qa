@@ -174,7 +174,7 @@ public class PatientPage : BasePage
         Logger.Info("[PatientPage] Clicked 'Print And Make Bill'. Starting tab management...");
         Driver.SafeClick(_printAndMakeBillBtn);
         
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         
         try {
             // Wait for and switch to the Billing Tab, closing any sticker windows along the way
@@ -225,7 +225,7 @@ public class PatientPage : BasePage
     public string ClickSaveAndPrintBill()
     {
         Logger.Info("[PatientPage] Preparing to Save and Print Bill...");
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         string billNo = string.Empty;
         
         // 1. Wait for any 'Loading' indicators to disappear
@@ -285,19 +285,19 @@ public class PatientPage : BasePage
         }
 
         // 4. Handle confirmation popup (jConfirm)
+        string originalWindow = Driver.CurrentWindowHandle;
         try {
             var okBtn = wait.Until(ExpectedConditions.ElementToBeClickable(_confirmOkBtn));
             
             // Capture currently open handles before clicking OK
             var existingHandles = Driver.WindowHandles;
-            var originalWindow = Driver.CurrentWindowHandle;
             
             okBtn.Click(); 
             Logger.Info("[PatientPage] Confirmed Save and Print (clicked OK).");
 
-            // 5. Wait for the NEW invoice window/tab to open (Reduce timeout to 3s as requested)
-            Logger.Info("[PatientPage] Waiting for invoice window (3s timeout)...");
-            var quickWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(3));
+            // 5. Wait for the NEW invoice window/tab to open
+            Logger.Info("[PatientPage] Waiting for invoice window (10s timeout)...");
+            var quickWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
             string? capturedBillNo = quickWait.Until(d => {
                 var currentHandles = d.WindowHandles;
                 var newHandles = currentHandles.Where(h => !existingHandles.Contains(h)).ToList();
@@ -307,15 +307,7 @@ public class PatientPage : BasePage
                     try {
                         d.SwitchTo().Window(handle);
                         string source = d.PageSource;
-                        // Matches "Bill No: OPD/123/456" or "Bill No : OPD/123/456"
                         var match = System.Text.RegularExpressions.Regex.Match(source, @"Bill No\s*[:\-]\s*([\w/]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                        if (match.Success) {
-                            billNo = match.Groups[1].Value;
-                            return handle;
-                        }
-                        
-                        string bodyText = d.FindElement(By.TagName("body")).Text;
-                        match = System.Text.RegularExpressions.Regex.Match(bodyText, @"Bill No\s*[:\-]\s*([\w/]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                         if (match.Success) {
                             billNo = match.Groups[1].Value;
                             return handle;
@@ -327,21 +319,24 @@ public class PatientPage : BasePage
             
             if (capturedBillNo != null)
             {
-                Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO: {billNo} from window {capturedBillNo}");
-                // Close invoice window and return to the billing tab
+                Logger.Info($"[PatientPage] SUCCESSFULLY CAPTURED BILL NO: {billNo}");
                 Driver.Close();
-                Driver.SwitchTo().Window(originalWindow);
-                Logger.Info("[PatientPage] Returned to billing window.");
             }
             else {
                 Logger.Warn("[PatientPage] Could not find Bill No in any new window.");
             }
         } catch (Exception ex) {
             Logger.Warn("[PatientPage] Error during bill capture: " + ex.Message);
+        } finally {
+            try {
+                Driver.SwitchTo().Window(originalWindow);
+                Logger.Info("[PatientPage] Focus returned to main window.");
+            } catch { }
         }
-
+        
         return billNo;
     }
+
 
     public void HandlePrintWindow()
     {
@@ -409,7 +404,7 @@ public class PatientPage : BasePage
     public string GetPatientId()
     {
         Logger.Info("[PatientPage] Attempting to extract Patient ID (PID)...");
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         try {
             // 1. Check for any unexpected alerts first
             try {
@@ -474,7 +469,7 @@ public class PatientPage : BasePage
         string numericPid = fullPid.Split('-')[0].TrimStart('0');
         Logger.Info($"[PatientPage] Searching for Patient PID: {numericPid} (Original: {fullPid})");
 
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         
         // 1. Switch to the Search Iframe
         wait.Until(ExpectedConditions.FrameToBeAvailableAndSwitchToIt(_searchIframe));
@@ -515,7 +510,7 @@ public class PatientPage : BasePage
     public string GetPatientIdFromBillingPage()
     {
         try {
-            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+            var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
             var pidElement = wait.Until(d => d.FindElement(By.XPath("//*[contains(text(), 'PID No')]")));
             string text = pidElement.Text;
             // Format is usually "PID No : 0004061-230426"

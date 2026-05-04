@@ -16,7 +16,7 @@ public class BillVerificationPage
     public BillVerificationPage(IWebDriver driver)
     {
         Driver = driver;
-        Wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        Wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
     }
 
     public void NavigateTo()
@@ -88,7 +88,7 @@ public class BillVerificationPage
         
         Logger.Info($"[BillVerify] Searching for visible match: No='{sequenceNo}', Type='{billType}'");
         
-        var verifyWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var verifyWait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         try {
             var element = verifyWait.Until(d => {
                 // XPath matches what you see on the screen:

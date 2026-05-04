@@ -38,7 +38,7 @@ public class NavigationPage : BasePage
         Driver.SafeClick(_switchRoleBtn);
         
         // Wait for the dashboard to be ready before navigating away
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException), typeof(NoSuchElementException));
         wait.Until(d => {
             if (d.Url.Contains("Home/Index")) return true;
@@ -53,7 +53,7 @@ public class NavigationPage : BasePage
         Driver.Navigate().GoToUrl($"{Config.AppBaseUrl}/Patient/NewPatientEntry");
         
         // Verify we are actually on the page and the form is ready
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         wait.Until(d => d.Url.Contains("Patient", StringComparison.OrdinalIgnoreCase));
         
         // Wait specifically for the first name input to ensure the form is loaded

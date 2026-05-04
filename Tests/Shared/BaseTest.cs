@@ -15,7 +15,7 @@ public abstract class BaseTest
     protected IWebDriver Driver;
     protected string HubUrl;
     protected bool IsLocal;
-    protected string? SharedPatientId;
+    protected static string? SharedPatientId;
 
     // Single source of truth for all test output paths
     protected static readonly string ProjectRoot = Path.GetFullPath(

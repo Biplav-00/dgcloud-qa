@@ -71,7 +71,7 @@ public class A01_PatientTests : BaseTest
         _patientPage.SearchAndSelectPatient(pid);
 
         // 4. Assert the patient name is populated on the form
-        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(4));
+        var wait = new WebDriverWait(Driver, TimeSpan.FromSeconds(10));
         var firstNameEl = wait.Until(d => {
             var el = d.FindElement(By.Id("txtFirstName"));
             return !string.IsNullOrEmpty(el.GetAttribute("value")) ? el : null;

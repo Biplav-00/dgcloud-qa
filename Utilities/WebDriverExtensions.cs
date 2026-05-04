@@ -6,23 +6,23 @@ namespace DGCloudTest.Utilities;
 
 public static class WebDriverExtensions
 {
-    public static IWebElement WaitUntilVisible(this IWebDriver driver, By locator, int seconds = 4)
+    public static IWebElement WaitUntilVisible(this IWebDriver driver, By locator, int seconds = 10)
     {
-        if (seconds > 4) seconds = 4;
+        // Cap removed to allow longer AJAX waits
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(seconds));
         return wait.Until(ExpectedConditions.ElementIsVisible(locator));
     }
 
-    public static IWebElement WaitUntilClickable(this IWebDriver driver, By locator, int seconds = 4)
+    public static IWebElement WaitUntilClickable(this IWebDriver driver, By locator, int seconds = 10)
     {
-        if (seconds > 4) seconds = 4;
+        // Cap removed to allow longer AJAX waits
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(seconds));
         return wait.Until(ExpectedConditions.ElementToBeClickable(locator));
     }
 
-    public static void SafeClick(this IWebDriver driver, By locator, int seconds = 4)
+    public static void SafeClick(this IWebDriver driver, By locator, int seconds = 10)
     {
-        if (seconds > 4) seconds = 4;
+        // Cap removed to allow longer AJAX waits
         var element = driver.WaitUntilClickable(locator, seconds);
         element.Click();
     }
@@ -33,7 +33,7 @@ public static class WebDriverExtensions
         element.Click();
     }
 
-    public static void SafeSendKeys(this IWebDriver driver, By locator, string text, bool clear = true, int seconds = 4)
+    public static void SafeSendKeys(this IWebDriver driver, By locator, string text, bool clear = true, int seconds = 10)
     {
         var element = driver.WaitUntilVisible(locator, seconds);
         if (clear)
@@ -56,7 +56,7 @@ public static class WebDriverExtensions
     /// </summary>
     public static void SmartWait(this IWebDriver driver, int seconds)
     {
-        if (seconds > 4) seconds = 4;
+        // Cap removed to allow longer AJAX waits
         bool isLocal = Environment.GetEnvironmentVariable("IS_LOCAL_SETUP")?.ToLower() == "true";
         if (isLocal)
         {
@@ -71,9 +71,9 @@ public static class WebDriverExtensions
 
     /// Waits for common ERP overlay elements (like simplemodal-overlay) to disappear.
     /// </summary>
-    public static void WaitForOverlaysToDisappear(this IWebDriver driver, int seconds = 4)
+    public static void WaitForOverlaysToDisappear(this IWebDriver driver, int seconds = 10)
     {
-        if (seconds > 4) seconds = 4;
+        // Cap removed to allow longer AJAX waits
         var wait = new WebDriverWait(driver, TimeSpan.FromSeconds(seconds));
         try
         {
